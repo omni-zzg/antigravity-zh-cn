@@ -10,7 +10,7 @@
 
 - **零依赖纯 Python 补丁器**：无需安装 Node.js、npm 或 `@electron/asar`，仅需系统自带的 Python 3 即可完成 ASAR 精准修补，完整保留所有 `unpacked` 原生模块与 SHA-256 块校验哈希。
 - **自动备份、一键无损还原**：首次安装自动备份原版 `app.asar` 为 `app.asar.i18n.bak`，随时可一键恢复为字节级完全一致的原版英文客户端。
-- **内置 1,360+ 条高覆盖中文词典**：覆盖常规设置、界面布局、权限与沙盒全套说明、85+ 项快捷键动作与分组、外观、通知、语音与听写、浏览器与 Cookie 管理、桌面操控（Computer Use）、模型与配额、账户、自定义配置（Skills / Rules / Plugins / Hooks / MCP）、远程控制、WSL 及 Windows 原生菜单与托盘。
+- **内置 1,620+ 条高覆盖中文词典**：覆盖常规设置、界面布局、权限与沙盒全套说明、85+ 项快捷键动作与分组、全部确认/删除弹窗与空状态提示、Swarm 智能体集群面板（MCP App 子帧）、外观、通知、语音与听写、浏览器与 Cookie 管理、桌面操控（Computer Use）、模型与配额、账户、自定义配置（Skills / Rules / Plugins / Hooks / MCP）、远程控制、WSL 及 Windows 原生菜单与托盘。
 - **外部词典实时热重载**：词典保存在 `%USERPROFILE%\.gemini\antigravity-i18n\`，修改或补充翻译保存后**无需重启 Antigravity 即时生效**。
 - **防误翻保护机制**：基于 React 安全的原地 `TextNode` 与属性（`placeholder` / `title` / `aria-label` / `data-tooltip`）替换，严格跳过代码块、终端输出、输入框正文及 AI 对话正文，绝不破坏代码或对话内容。
 - **缺词自动采集闭环**：内置采集模式快捷键，遇到新版本或冷门页面残留英文时一键开启采集，自动导出到 `untranslated.json`，配合附带的 Antigravity 插件可让 AI 一键补全翻译并热生效。

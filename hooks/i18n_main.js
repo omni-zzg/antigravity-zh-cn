@@ -200,6 +200,214 @@
       };
     }
 
+    // Track local MCP App / sidecar UI subframes (e.g., Swarm Board webview) so they also localize & hot-reload.
+    const trackedPluginFrames = new Set();
+
+    function isLocalUiPluginFrame(wc, url) {
+      if (typeof url !== 'string' || !url) return false;
+      if (url.startsWith('agy-mcp-app://a-')) return true;
+      try {
+        if (wc && typeof wc.getType === 'function' && wc.getType() === 'webview') {
+          if (/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//i.test(url)) return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    const SUBFRAME_BOOTSTRAP_SCRIPT = `
+      (function () {
+        if (window.__AGY_I18N_SUBFRAME_INSTALLED__) return;
+        window.__AGY_I18N_SUBFRAME_INSTALLED__ = true;
+        const ATTRS = ['placeholder', 'title', 'aria-label', 'data-tooltip'];
+        const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE', 'KBD', 'SAMP', 'TEXTAREA', 'INPUT']);
+        const textRec = new WeakMap();
+        const attrRec = new WeakMap();
+        let cfg = { enabled: true };
+        let exact = new Map();
+        let lower = new Map();
+        let ignore = new Set();
+        let pats = [];
+        let applying = false;
+        let obs = null;
+
+        function tr(raw) {
+          if (typeof raw !== 'string' || !raw) return null;
+          const m = raw.match(/^(\\s*)([\\s\\S]*?)(\\s*)$/);
+          if (!m) return null;
+          const core = m[2];
+          if (!core || ignore.has(core)) return null;
+          let hit = exact.get(core);
+          if (hit === undefined && core.length >= 2) {
+            const lk = core.toLowerCase();
+            if (lower.has(lk) && (core === core.toUpperCase() || /^[A-Z][a-z\\s/-]+$/.test(core))) {
+              hit = lower.get(lk);
+            }
+          }
+          if (hit !== undefined) return m[1] + hit + m[3];
+          for (const p of pats) {
+            if (p.re.test(core)) {
+              const r = core.replace(p.re, p.replace);
+              if (r !== core) return m[1] + r + m[3];
+            }
+          }
+          return null;
+        }
+
+        function doText(n) {
+          const p = n.parentElement;
+          if (!p || SKIP.has(p.tagName) || p.closest('[data-i18n-ignore], code, pre, [contenteditable="true"]')) return;
+          const cur = n.nodeValue;
+          if (!cur || !cur.trim()) return;
+          const rec = textRec.get(n);
+          if (!cfg.enabled) {
+            if (rec && cur === rec.t && rec.o !== cur) n.nodeValue = rec.o;
+            return;
+          }
+          const src = rec && cur === rec.t ? rec.o : cur;
+          const out = tr(src);
+          if (out !== null && out !== cur) {
+            textRec.set(n, { o: src, t: out });
+            n.nodeValue = out;
+          } else if (out === null && rec && cur === rec.t) {
+            n.nodeValue = rec.o;
+            textRec.delete(n);
+          }
+        }
+
+        function doAttrs(el) {
+          if (!el || el.nodeType !== 1) return;
+          let mp = attrRec.get(el);
+          for (const a of ATTRS) {
+            if (!el.hasAttribute(a)) continue;
+            const cur = el.getAttribute(a);
+            if (!cur || !cur.trim()) continue;
+            const rec = mp && mp.get(a);
+            if (!cfg.enabled) {
+              if (rec && cur === rec.t && rec.o !== cur) el.setAttribute(a, rec.o);
+              continue;
+            }
+            const src = rec && cur === rec.t ? rec.o : cur;
+            const out = tr(src);
+            if (out !== null && out !== cur) {
+              if (!mp) { mp = new Map(); attrRec.set(el, mp); }
+              mp.set(a, { o: src, t: out });
+              el.setAttribute(a, out);
+            } else if (out === null && rec && cur === rec.t) {
+              el.setAttribute(a, rec.o);
+              mp.delete(a);
+            }
+          }
+        }
+
+        function scan(root) {
+          if (!root) return;
+          applying = true;
+          try {
+            if (root.nodeType === 3) { doText(root); return; }
+            if (root.nodeType === 1) doAttrs(root);
+            const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+            let cur = w.nextNode();
+            while (cur) {
+              if (cur.nodeType === 3) doText(cur);
+              else if (cur.nodeType === 1) doAttrs(cur);
+              cur = w.nextNode();
+            }
+          } catch (_) {} finally { applying = false; }
+        }
+
+        function ensureObserver() {
+          if (obs || !document.documentElement || typeof MutationObserver !== 'function') return;
+          obs = new MutationObserver((muts) => {
+            if (applying) return;
+            for (const m of muts) {
+              if (m.type === 'characterData' || m.type === 'attributes') scan(m.target);
+              else if (m.type === 'childList') {
+                for (const n of m.addedNodes) {
+                  if (n.nodeType === 1 || n.nodeType === 3) scan(n);
+                }
+              }
+            }
+          });
+          obs.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+        }
+
+        window.__agyI18nSubframeApply = function (bundle) {
+          cfg = bundle.config || { enabled: true };
+          exact = new Map();
+          lower = new Map();
+          const raw = bundle.exact || {};
+          for (const k of Object.keys(raw)) {
+            if (typeof raw[k] === 'string' && raw[k]) {
+              exact.set(k, raw[k]);
+              const lk = k.toLowerCase();
+              if (!lower.has(lk)) lower.set(lk, raw[k]);
+            }
+          }
+          ignore = new Set(Array.isArray(bundle.ignore) ? bundle.ignore : []);
+          pats = [];
+          for (const item of bundle.patterns || []) {
+            try { pats.push({ re: new RegExp(item.regex, item.flags || ''), replace: item.replace }); } catch (_) {}
+          }
+          ensureObserver();
+          scan(document.documentElement);
+        };
+      })();
+    `;
+
+    function applyBundleToPluginFrame(frame, payload) {
+      if (!frame || (typeof frame.isDestroyed === 'function' && frame.isDestroyed())) {
+        trackedPluginFrames.delete(frame);
+        return;
+      }
+      try {
+        const js =
+          SUBFRAME_BOOTSTRAP_SCRIPT +
+          '\nwindow.__agyI18nSubframeApply && window.__agyI18nSubframeApply(' +
+          JSON.stringify(payload) +
+          ');';
+        Promise.resolve(frame.executeJavaScript(js)).catch(() => {
+          trackedPluginFrames.delete(frame);
+        });
+      } catch (_) {
+        trackedPluginFrames.delete(frame);
+      }
+    }
+
+    if (electron.app && typeof electron.app.on === 'function') {
+      electron.app.on('web-contents-created', (_event, wc) => {
+        try {
+          wc.on('did-frame-finish-load', (_e, _isMainFrame, frameProcessId, frameRoutingId) => {
+            try {
+              const frame =
+                electron.webFrameMain &&
+                typeof electron.webFrameMain.fromId === 'function'
+                  ? electron.webFrameMain.fromId(frameProcessId, frameRoutingId)
+                  : null;
+              if (!frame || !isLocalUiPluginFrame(wc, frame.url)) return;
+              trackedPluginFrames.add(frame);
+              applyBundleToPluginFrame(frame, {
+                config: state.config,
+                exact: state.exact,
+                patterns: state.patterns,
+                ignore: state.ignore,
+              });
+            } catch (_) {}
+          });
+          wc.on('destroyed', () => {
+            for (const f of Array.from(trackedPluginFrames)) {
+              try {
+                if (!f || (typeof f.isDestroyed === 'function' && f.isDestroyed())) {
+                  trackedPluginFrames.delete(f);
+                }
+              } catch (_) {
+                trackedPluginFrames.delete(f);
+              }
+            }
+          });
+        } catch (_) {}
+      });
+    }
+
     function broadcastBundle(reason) {
       try {
         const payload = {
@@ -217,6 +425,9 @@
               wc.send('agy-i18n:bundle-updated', payload);
             }
           } catch (_) {}
+        }
+        for (const frame of Array.from(trackedPluginFrames)) {
+          applyBundleToPluginFrame(frame, payload);
         }
       } catch (_) {}
     }
