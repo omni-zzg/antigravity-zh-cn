@@ -1,0 +1,11 @@
+{
+  "name": "antigravity-i18n",
+  "displayName": "Antigravity 界面中文化助手",
+  "version": "1.0.0",
+  "description": "管理 Antigravity 2.x 桌面端中文界面补丁、热更新外部词典、自动翻译缺词采集列表并支持自定义界面文案。",
+  "suggestedPrompts": [
+    "检查我的 Antigravity 中文界面补丁与词典状态",
+    "把采集到的 untranslated.json 英文界面词条全部翻译并热更新合并到中文词典",
+    "帮我把 Antigravity 界面里的某个英文按钮或菜单改成我指定的中文文案"
+  ]
+}
