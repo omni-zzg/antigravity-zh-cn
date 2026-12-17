@@ -1,6 +1,6 @@
 # Antigravity 2.x 桌面端全界面中文化工具 (`antigravity-zh-cn`)
 
-专为 **Google Antigravity 2.x（Electron 独立桌面端，已实测适配 v2.40.0）** 打造的**非破坏性、可逆、支持热重载**的中文界面本地化工具与词典项目。
+专为 **Google Antigravity 2.x（Electron 独立桌面端，已实测适配 v2.40.0 / v2.41.1+）** 打造的**非破坏性、可逆、支持热重载**的中文界面本地化工具与词典项目。
 
 > **说明**：本项目适用于独立桌面版 **Antigravity 2.x（Electron 客户端）**，而非基于 VS Code 的 Antigravity IDE。由于官方 2.x 桌面端尚未内置多语言切换，且官方 Plugin 系统暂未开放修改宿主 UI 的接口，本项目通过轻量、可逆的外部词典机制实现界面全量中文化。
 
@@ -25,6 +25,7 @@ antigravity-zh-cn/
 ├── antigravity_i18n.py          # 核心 CLI 工具（安装 / 还原 / 状态 / 同步词典 / 合并翻译）
 ├── install.ps1                  # Windows PowerShell 一键安装脚本
 ├── uninstall.ps1                # Windows PowerShell 一键还原脚本
+├── repatch_and_restart.bat      # 双击一键关闭、重打补丁并重启 Antigravity（升级后最省事）
 ├── hooks/
 │   ├── i18n_main.js             # Electron 主进程钩子（外部词典热监听 + 原生菜单汉化 + IPC）
 │   └── i18n_preload.js          # Electron Preload 钩子（兼容 sandbox: true，安全 DOM 替换 + 快捷键）
@@ -178,9 +179,8 @@ python antigravity_i18n.py restore
 
 官方自动更新会覆盖新的 `app.asar`，此时界面会暂时恢复为英文。你的个人词典 `custom.json` 保存在用户目录下**不会丢失**，只需：
 
-1. 完全退出 Antigravity。
-2. 在本仓库目录重新执行 `.\install.ps1`（脚本会自动识别新版未打补丁的 `app.asar` 并刷新备份）。
-3. 重新启动 Antigravity 即可恢复中文界面。
+- **最省事**：直接双击仓库中的 `repatch_and_restart.bat`（自动关闭客户端 → 备份新版 `app.asar` → 重打补丁 → 自动重启）。
+- **或手动执行**：完全退出 Antigravity，在本仓库目录重新执行 `.\install.ps1`，再重新启动即可。
 
 ### 彻底还原为原版英文界面
 
